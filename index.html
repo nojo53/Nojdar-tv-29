@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ku" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#07110d">
+<title>NOJDAR 29 TV</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+<style>
+:root{--bg:#07110d;--panel:#101d17;--panel2:#172820;--green:#20d47b;--muted:#9aafa3;--line:#263b30}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4fff8;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+header{padding:16px 5%;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);background:#0a1710;position:sticky;top:0;z-index:5}
+.brand{font-size:21px;font-weight:900}.brand span{color:var(--green)}
+button,input,select{font:inherit}button{border:0;border-radius:10px;padding:10px 14px;background:var(--green);color:#04150c;font-weight:800;cursor:pointer}
+button.secondary{background:var(--panel2);color:#eafff1;border:1px solid var(--line)}button.danger{background:#4b2020;color:#ffdede}
+main{max-width:1150px;margin:22px auto;padding:0 16px}.hero{padding:22px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(135deg,#10291c,#0b1710)}
+h1{margin:0 0 8px;font-size:clamp(24px,5vw,36px)}.sub,.muted,.status{color:var(--muted)}.status{font-size:13px;margin-top:8px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}input,select{background:#0c1912;color:#fff;border:1px solid var(--line);border-radius:10px;padding:11px;min-width:0}#search{flex:1;min-width:180px}
+.chips{display:flex;gap:8px;overflow:auto;padding:5px 0 14px}.chip{white-space:nowrap;background:var(--panel2);color:#d9eee1;border:1px solid var(--line)}.chip.active{background:var(--green);color:#04150c}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:12px}.channel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:13px;cursor:pointer;min-height:145px;display:flex;flex-direction:column;gap:9px}.channel:hover{border-color:var(--green)}
+.logo{height:68px;border-radius:10px;background:#0a1710;display:grid;place-items:center;overflow:hidden;color:var(--green);font-size:24px;font-weight:900}.logo img{width:100%;height:100%;object-fit:contain}.channel strong{font-size:15px}.channel small{color:var(--muted)}
+.empty{padding:30px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:14px}.player-wrap{display:none;margin:18px 0;background:#000;border-radius:16px;overflow:hidden;border:1px solid var(--line)}video{width:100%;max-height:65vh;background:#000;display:block}.player-head{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--panel)}
+dialog{width:min(570px,calc(100% - 24px));max-height:90vh;overflow:auto;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:#fff;padding:20px}dialog::backdrop{background:#000b}.form{display:grid;gap:10px}.form input,.form select{width:100%}.form-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.admin-list{display:grid;gap:8px;margin-top:12px}.admin-row{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#0c1912;padding:10px;border-radius:10px}.admin-row span{overflow-wrap:anywhere}.admin-row div{display:flex;gap:6px}footer{text-align:center;color:var(--muted);padding:28px 12px}.hidden{display:none!important}
+@media(max-width:520px){header{padding:13px 4%}.brand{font-size:18px}.hero{padding:17px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-row{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<header><div class="brand">NOJDAR <span>29 TV</span></div><button class="secondary" id="adminOpen">بەشی Admin</button></header>
+<main>
+<section class="hero"><h1>بەخێربێیت بۆ NOJDAR 29 TV</h1><div class="sub">هەموو کەناڵەکان لە یەک شوێن</div><div class="status" id="status">چاوەڕێی پەیوەندی...</div></section>
+<section class="player-wrap" id="playerWrap"><div class="player-head"><strong id="playingTitle">کەناڵ</strong><button class="secondary" id="closePlayer">داخستن</button></div><video id="video" controls playsinline></video></section>
+<div class="toolbar"><input id="search" placeholder="گەڕان بە ناوی کەناڵ..."><select id="category"><option value="">هەموو جۆرەکان</option></select><button class="secondary" id="favoritesOnly">★ دڵخوازەکان</button></div>
+<div class="chips" id="chips"></div><section class="grid" id="channels"></section><div id="empty" class="empty hidden">هیچ کەناڵێک نەدۆزرایەوە.</div>
+</main><footer>NOJDAR 29 TV</footer>
+<dialog id="adminDialog">
+<h2>بەشی Admin</h2>
+<div id="loginPanel" class="form"><p class="muted">بە هەژماری Supabase ـەکەت بچۆ ژوورەوە.</p><input id="email" type="email" placeholder="ئیمەیڵ"><input id="password" type="password" placeholder="وشەی نهێنی"><div class="form-actions"><button id="loginBtn">چوونەژوورەوە</button><button class="secondary" id="closeAdmin1">داخستن</button></div><div class="status" id="loginStatus"></div></div>
+<div id="managePanel" class="hidden"><p class="muted">تەنها ئەدمینی ڕێگەپێدراو دەتوانێت کەناڵ زیاد، دەستکاری یان بسڕێتەوە.</p>
+<div class="form"><input id="chName" placeholder="ناوی کەناڵ"><input id="chCategory" placeholder="جۆر / Category"><input id="chUrl" placeholder="لینکی M3U8"><input id="chLogo" placeholder="لینکی لۆگۆ (ئارەزوومەندانە)">
+<div class="form-actions"><button id="saveChannel">زیادکردنی کەناڵ</button><button class="secondary" id="cancelEdit">پاشگەزبوونەوە</button><button class="secondary" id="importM3u">هاوردەکردنی M3U</button><input id="m3uFile" type="file" accept=".m3u,.m3u8,text/plain" class="hidden"></div></div>
+<div class="admin-list" id="adminList"></div><div class="form-actions"><button class="danger" id="logoutBtn">چوونەدەرەوە</button><button class="secondary" id="closeAdmin2">داخستن</button></div></div>
+</dialog>
+<script>
+/* ئەم دوو نرخە لە Supabase Project Settings وەرگیراون. */
+const SUPABASE_URL = "https://ejbehxclffqkowukncvh.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Bxs0u6w079NiDjawWTITpQ_qYl98syq";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+const $ = id => document.getElementById(id);
+let rows=[], editingId=null, admin=false, favoritesMode=false, hls=null;
+const msg=(id,s)=>$(id).textContent=s;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const nameOf=r=>r.name??r.channel_name??"بێ ناو";
+const urlOf=r=>r.stream_url??r.url??r.channel_url??"";
+const catOf=r=>r.category??r.group_title??"گشتی";
+const logoOf=r=>r.logo_url??r.logo??"";
+function favs(){try{return JSON.parse(localStorage.getItem("nojdar29_favs")||"[]")}catch{return[]}}
+function saveFavs(v){localStorage.setItem("nojdar29_favs",JSON.stringify(v))}
+async function load(){
+ const {data,error}=await db.from("channels").select("*").order("name",{ascending:true});
+ if(error){msg("status","هەڵە: "+error.message+" — ناوی خانەکانی channels بپشکنە.");return}
+ rows=data||[];render();renderAdmin();msg("status",`پەیوەندی کرا • ${rows.length} کەناڵ`);
+}
+function render(){
+ const q=$("search").value.trim().toLowerCase(), selected=$("category").value, fs=favs();
+ const cats=[...new Set(rows.map(catOf))].sort();
+ $("category").innerHTML='<option value="">هەموو جۆرەکان</option>'+cats.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("");
+ $("category").value=selected;
+ $("chips").innerHTML=["هەموو",...cats].map(c=>`<button class="chip ${((c==="هەموو"&&!selected)||(c===selected))?"active":""}" data-cat="${esc(c==="هەموو"?"":c)}">${esc(c)}</button>`).join("");
+ const shown=rows.filter(r=>(!q||nameOf(r).toLowerCase().includes(q))&&(!selected||catOf(r)===selected)&&(!favoritesMode||fs.includes(String(r.id))));
+ $("channels").innerHTML=shown.map(r=>`<article class="channel" data-play="${esc(r.id)}"><div class="logo">${logoOf(r)?`<img src="${esc(logoOf(r))}" alt="" onerror="this.remove()">`:"TV"}</div><strong>${esc(nameOf(r))}</strong><small>${esc(catOf(r))}</small><small>▶ پەخشکردن</small><button class="secondary fav" data-fav="${esc(r.id)}">★ ${fs.includes(String(r.id))?"لابردن":"دڵخواز"}</button></article>`).join("");
+ $("empty").classList.toggle("hidden",shown.length>0);
+}
+function renderAdmin(){
+ if(!admin)return;
+ $("adminList").innerHTML=rows.map(r=>`<div class="admin-row"><span>${esc(nameOf(r))} · ${esc(catOf(r))}</span><div><button class="secondary" data-edit="${esc(r.id)}">دەستکاری</button><button class="danger" data-delete="${esc(r.id)}">سڕینەوە</button></div></div>`).join("")||'<p class="muted">هێشتا کەناڵێک نییە.</p>';
+}
+async function play(r){
+ const src=urlOf(r); if(!src){alert("لینکی پەخشکردن نییە.");return}
+ $("playerWrap").style.display="block";$("playingTitle").textContent=nameOf(r);
+ const v=$("video");if(hls){hls.destroy();hls=null}v.pause();v.removeAttribute("src");v.load();
+ if(v.canPlayType("application/vnd.apple.mpegurl")){v.src=src;v.play().catch(()=>{})}
+ else if(window.Hls&&Hls.isSupported()){hls=new Hls();hls.loadSource(src);hls.attachMedia(v);hls.on(Hls.Events.MANIFEST_PARSED,()=>v.play().catch(()=>{}))}
+ else {v.src=src;v.play().catch(()=>{})}
+ $("playerWrap").scrollIntoView({behavior:"smooth",block:"start"});
+}
+async function checkAdmin(){
+ const {data:{user},error}=await db.auth.getUser();
+ if(error||!user){admin=false;return false}
+ const {data,error:rpcError}=await db.rpc("nojdar_is_admin");
+ if(rpcError){msg("loginStatus","پشکنینی Admin سەرکەوتوو نەبوو: "+rpcError.message);admin=false;return false}
+ admin=data===true;return admin;
+}
+function clearForm(){editingId=null;$("chName").value="";$("chCategory").value="";$("chUrl").value="";$("chLogo").value="";$("saveChannel").textContent="زیادکردنی کەناڵ"}
+async function saveChannel(){
+ const payload={name:$("chName").value.trim(),category:$("chCategory").value.trim()||"گشتی",stream_url:$("chUrl").value.trim(),logo_url:$("chLogo").value.trim()||null};
+ if(!payload.name||!payload.stream_url){alert("ناوی کەناڵ و لینکی M3U8 پڕ بکەرەوە.");return}
+ let result=editingId?await db.from("channels").update(payload).eq("id",editingId):await db.from("channels").insert(payload);
+ if(result.error){alert("هەڵە: "+result.error.message);return}
+ clearForm();await load();
+}
+async function login(){
+ msg("loginStatus","چاوەڕێ بکە...");
+ const {error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+ if(error){msg("loginStatus",error.message);return}
+ if(!await checkAdmin()){await db.auth.signOut();msg("loginStatus","ئەم هەژمارە لە admins زیاد نەکراوە.");return}
+ $("loginPanel").classList.add("hidden");$("managePanel").classList.remove("hidden");renderAdmin();
+}
+$("adminOpen").onclick=async()=>{$("adminDialog").showModal();if(await checkAdmin()){$("loginPanel").classList.add("hidden");$("managePanel").classList.remove("hidden");renderAdmin()}else{$("loginPanel").classList.remove("hidden");$("managePanel").classList.add("hidden")}};
+["closeAdmin1","closeAdmin2"].forEach(id=>$(id).onclick=()=>$("adminDialog").close());
+$("loginBtn").onclick=login;$("saveChannel").onclick=saveChannel;$("cancelEdit").onclick=clearForm;
+$("logoutBtn").onclick=async()=>{await db.auth.signOut();admin=false;$("managePanel").classList.add("hidden");$("loginPanel").classList.remove("hidden");clearForm()};
+$("search").oninput=render;$("category").onchange=render;
+$("favoritesOnly").onclick=()=>{favoritesMode=!favoritesMode;$("favoritesOnly").textContent=favoritesMode?"★ هەموو کەناڵەکان":"★ دڵخوازەکان";render()};
+$("chips").onclick=e=>{const b=e.target.closest("[data-cat]");if(b){$("category").value=b.dataset.cat;render()}};
+$("channels").onclick=e=>{
+ const f=e.target.closest("[data-fav]");if(f){const id=String(f.dataset.fav),a=favs();saveFavs(a.includes(id)?a.filter(x=>x!==id):[...a,id]);render();e.stopPropagation();return}
+ const c=e.target.closest("[data-play]");if(c){const r=rows.find(x=>String(x.id)===String(c.dataset.play));if(r)play(r)}
+};
+$("adminList").onclick=async e=>{
+ const ed=e.target.closest("[data-edit]"),del=e.target.closest("[data-delete]");
+ if(ed){const r=rows.find(x=>String(x.id)===String(ed.dataset.edit));if(!r)return;editingId=r.id;$("chName").value=nameOf(r);$("chCategory").value=catOf(r);$("chUrl").value=urlOf(r);$("chLogo").value=logoOf(r);$("saveChannel").textContent="پاشەکەوتکردنی گۆڕانکاری";window.scrollTo({top:0,behavior:"smooth"})}
+ if(del&&confirm("دڵنیایت لە سڕینەوەی ئەم کەناڵە؟")){const {error}=await db.from("channels").delete().eq("id",del.dataset.delete);if(error)alert(error.message);else load()}
+};
+$("closePlayer").onclick=()=>{$("video").pause();if(hls){hls.destroy();hls=null}$("video").removeAttribute("src");$("video").load();$("playerWrap").style.display="none"};
+$("importM3u").onclick=()=>$("m3uFile").click();
+$("m3uFile").onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;const text=await file.text(),lines=text.split(/\r?\n/);let meta=null,added=0;
+ for(const line0 of lines){const line=line0.trim();if(line.startsWith("#EXTINF")){const title=line.split(",").slice(1).join(",").trim()||"کەناڵ";const group=(line.match(/group-title="([^"]*)"/)||[])[1]||"گشتی";const logo=(line.match(/tvg-logo="([^"]*)"/)||[])[1]||"";meta={name:title,category:group,logo_url:logo}}
+ else if(line&&!line.startsWith("#")&&meta){const {error}=await db.from("channels").insert({...meta,stream_url:line});if(!error)added++;meta=null}}
+ alert(`${added} کەناڵ زیادکرا.`);e.target.value="";load();
+};
+db.auth.onAuthStateChange(()=>{});
+load();
+</script>
+</body></html>
